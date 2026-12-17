@@ -1648,7 +1648,6 @@ button.crumb-item {
 .vp-doc table {
   display: block;
   width: 100%;
-  min-width: 44rem;
   margin: 1.2em 0;
   overflow-x: auto;
   border-collapse: collapse;
@@ -2533,10 +2532,6 @@ button.crumb-item {
 
   .vp-doc {
     font-size: 15px;
-  }
-
-  .vp-doc table {
-    min-width: 40rem;
   }
 
   .vp-doc .mermaid {

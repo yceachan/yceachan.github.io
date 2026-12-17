@@ -39,7 +39,7 @@ export default function NotePage() {
 				return;
 			}
 			setSrc(src);
-			renderMarkdown(src).then((r) => {
+			renderMarkdown(src, path).then((r) => {
 				if (!cancelled) setResult(r);
 			});
 		});

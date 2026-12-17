@@ -12,6 +12,7 @@ const EXCLUDE_SELECTOR = [
 	".kb-sidebar",
 	".mobile-sidebar",
 	".vp-code-group",
+	".vp-doc table",
 	"pre",
 	"input",
 	"textarea",

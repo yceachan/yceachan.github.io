@@ -19,6 +19,22 @@ for (const key of Object.keys(contentLoaders)) {
  contentKeys.set("/" + rel.replace(/\.md$/, ""), key);
 }
 
+/** Resolve only Markdown links whose target is a published note. */
+export function resolveNoteLink(href: string, notePath: string): string {
+ if (!/^[^?#]+\.md(?:[?#]|$)/.test(href) || /^(?:[a-z][\w+.-]*:|\/\/)/i.test(href)) return href;
+
+ const base = notePath.split("/").map(encodeURIComponent).join("/");
+ try {
+  const url = new URL(href, location.origin + base);
+  if (url.origin !== location.origin) return href;
+  const path = url.pathname.slice(0, -3);
+  if (contentKeys.has(decodeURIComponent(path))) return path + url.search + url.hash;
+ } catch {
+  // Leave malformed URLs for the browser.
+ }
+ return href;
+}
+
 /**
  * Load one note's markdown source on demand. The note chunks stay out of
  * the entry bundle this way — the main chunk would otherwise inline the

@@ -13,6 +13,7 @@ import {
 } from "marked";
 import markedKatex from "marked-katex-extension";
 import DOMPurify from "dompurify";
+import { resolveNoteLink } from "./content";
 import { slugify } from "./slugify";
 import { getHighlighter, highlightSync } from "./shiki";
 
@@ -165,6 +166,8 @@ md.use({
 	],
 });
 
+type NoteOptions = { async: false; notePath: string };
+
 const rendererOverrides: Partial<Renderer> = {
 	// Heading ids follow the baseline slugify exactly.
 	heading(this: Renderer, { tokens, depth }: Tokens.Heading) {
@@ -185,10 +188,11 @@ const rendererOverrides: Partial<Renderer> = {
 		return highlightSync(text, langId);
 	},
 
-	// Internal `#hash` links get the same slugify rewrite as the baseline
-	// `link_open` renderer (path untouched, hash rewritten).
+	// Resolve note links before applying the existing heading slug rules.
 	link(this: Renderer, { href, title, tokens }: Tokens.Link) {
 		const text = this.parser.parseInline(tokens);
+		const { notePath } = this.parser.options as NoteOptions;
+		href = resolveNoteLink(href, notePath);
 		if (href.includes("#") && !href.startsWith("http")) {
 			const [path, ...rest] = href.split("#");
 			const hash = rest.join("#");
@@ -320,7 +324,7 @@ export function splitFrontmatter(src: string): {
  * Render a markdown document to sanitized HTML. Shiki is warmed before
  * parsing so highlighting is synchronous within the marked pipeline.
  */
-export async function renderMarkdown(src: string): Promise<RenderResult> {
+export async function renderMarkdown(src: string, notePath: string): Promise<RenderResult> {
 	await getHighlighter();
 	const { body } = splitFrontmatter(src);
 
@@ -337,7 +341,8 @@ export async function renderMarkdown(src: string): Promise<RenderResult> {
 		}
 	}
 
-	const raw = md.parse(body) as string;
+	const options: NoteOptions = { async: false, notePath };
+	const raw = md.parse(body, options);
 	const html = DOMPurify.sanitize(raw, { ADD_TAGS: ["mermaid"] });
 
 	const titleMatch = /^#\s+(.+)$/m.exec(body);
