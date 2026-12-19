@@ -53,6 +53,12 @@
       "scan": "notes",
       "sync": "rs-leetcode-hot100",
       "branch": "main"
+    },
+    {
+      "repo": "Emb-Engineer-Kb",
+      "scan": ".",
+      "sync": "Emb-Engineer-Kb",
+      "branch": "publish"
     }
   ]
 }
