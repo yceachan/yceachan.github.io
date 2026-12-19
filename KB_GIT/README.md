@@ -132,10 +132,10 @@ install -m 0755 templete/hooks/post-receive myrepo/hooks/post-receive
 也可以直接用脚本一键创建：
 
 ```bash
-./create-repo.sh myrepo
+./create_repo.sh myrepo
 ```
 
-脚本只负责创建 bare 仓库和安装 LFS；hooks 与 `config.json` 规则需要手工添加或修改。
+脚本创建 bare 仓库并安装接收钩子。同步规则在 `config.json` 中配置。
 
 ## 4. `config.json` —— 同步规则
 
@@ -161,7 +161,40 @@ install -m 0755 templete/hooks/post-receive myrepo/hooks/post-receive
 - `rsync -a --delete` 是 **镜像式** 同步 —— 仓库里删除的文件在下一次推送时也会从 `docs/<sync>` 中消失。
 - 同步过程中自动排除 `.git`、`.gitattributes`、`.gitignore`。
 
+### 多目录同步
+
+需要在同一个站点栏目保留多个一级目录时，将 `scan` 设为目录名数组。
+
+```json
+{
+  "repo": "Emb-Engineer-Kb",
+  "scan": ["notes", "materials"],
+  "sync": "Emb-Engineer-Kb",
+  "branch": "main"
+}
+```
+
+两个目录下已提交的 Markdown 会分别同步到 `docs/Emb-Engineer-Kb/notes/` 和 `docs/Emb-Engineer-Kb/materials/`。数组模式使用默认 Markdown 过滤规则。推送中缺少任一指定目录时，钩子保留站点当前内容并报错。单个字符串仍沿用原来的子目录导出方式。
+
+已有 bare 仓库启用数组前，在服务器的 `KB_GIT/` 下更新该仓库的钩子。新建仓库时 `create_repo.sh` 已安装模板。
+
+```bash
+install -m 0755 template/hooks/post-receive Emb-Engineer-Kb/hooks/post-receive
+```
+
 ## 5. 客户端用法
+
+已有 GitHub 仓库、`origin` 指向 GitHub 且尚未单独配置推送地址时，在本地仓库执行一次以下配置。替换示例的 SSH 主机别名和 bare 仓库名。
+
+```bash
+git remote set-url --add --push origin "$(git remote get-url origin)"
+git remote set-url --add --push origin vps:work/ea-kb/KB_GIT/Emb-Engineer-Kb
+git remote get-url --push --all origin
+```
+
+以后照常提交并执行 `git push`。Git 仍从 GitHub 拉取，向两个地址推送同一分支。VPS 只在匹配发布分支时更新站点。两端独立接收，任一端连接失败时检查推送输出，恢复后可再次推送。站点是否更新见 `[kb-sync]` 和 `[kb-push]` 回执。
+
+### 只使用 VPS 远端
 
 ```bash
 # 通过 SSH 克隆

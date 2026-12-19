@@ -32,7 +32,7 @@ PUSH_SYNC=""
 
 # -- resolve rule for this repo via python3 -----------------------------------
 # Fields: scan, sync, branch, transform (optional path to .py/.js/exec script)
-rule=$(python3 - "$CONFIG" "$REPO_NAME" <<'PY' || true
+rule=$(python3 - "$CONFIG" "$REPO_NAME" <<'PY'
 import json, sys
 path, name = sys.argv[1], sys.argv[2]
 try:
@@ -43,15 +43,23 @@ except Exception as e:
     sys.exit(2)
 rules = cfg.get("rules", []) if isinstance(cfg, dict) else cfg
 if not isinstance(rules, list):
-    sys.exit(1)
+    sys.exit("expected a list of sync rules")
 for r in rules:
     if r.get("repo") == name:
-        print(r.get("scan", "."))
+        scan = r.get("scan", ".")
+        if isinstance(scan, list):
+            if not scan or r.get("transform"):
+                sys.exit("scan array requires one or more directories and the default sync")
+            for directory in scan:
+                if not isinstance(directory, str) or not directory or directory.startswith(".") or any(c in directory for c in "/\\*?[]\n"):
+                    sys.exit(f"expected a top-level directory name: {directory!r}")
+        print("." if isinstance(scan, list) else scan)
         print(r.get("sync", ""))
         print(r.get("branch", "main"))
         print(r.get("transform", ""))
-        sys.exit(0)
-sys.exit(1)
+        if isinstance(scan, list):
+            print(*scan, sep="\n")
+        break
 PY
 )
 
@@ -64,6 +72,9 @@ SCAN=$(printf '%s\n' "$rule" | sed -n '1p')
 SYNC=$(printf '%s\n' "$rule" | sed -n '2p')
 BRANCH=$(printf '%s\n' "$rule" | sed -n '3p')
 TRANSFORM=$(printf '%s\n' "$rule" | sed -n '4p')
+
+# An array selects root directories by name, preserving their names under SYNC.
+mapfile -t ROOTS < <(printf '%s\n' "$rule" | tail -n +5)
 
 if [[ -z "$SYNC" ]]; then
   log "rule for '$REPO_NAME' has empty 'sync' — refusing to sync to docs root"
@@ -139,7 +150,19 @@ while read -r oldrev newrev refname; do
     # Default sync: markdown only, skip symlinks, drop empty dirs.
     # -rptgoD == -a minus -l, so symlinks are ignored entirely (VitePress
     # would otherwise choke on dangling links into _external/, DTS-ln, ...).
+    filters=()
+    if (( ${#ROOTS[@]} )); then
+      for root in "${ROOTS[@]}"; do
+        [[ -d "$WT/$root" && ! -L "$WT/$root" ]] || {
+          log "missing directory '$root' in $REPO_NAME@$newrev"
+          exit 1
+        }
+        filters+=("--include=/$root/")
+      done
+      filters+=('--exclude=/*')
+    fi
     rsync -rptgoD --delete --delete-excluded --prune-empty-dirs \
+          "${filters[@]}" \
           --include='*/' \
           --include='*.md' \
           --exclude='*' \
